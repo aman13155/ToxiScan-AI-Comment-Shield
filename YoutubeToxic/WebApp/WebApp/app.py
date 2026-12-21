@@ -1,33 +1,22 @@
 # importing required libraries
+import csv
 import gc
 import hmac
+import io
 import os
-import pickle
 import sqlite3
 import uuid
 from datetime import datetime, timedelta, timezone
 from functools import wraps
 from urllib.parse import parse_qs, urlparse
 
-os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "2")
-os.environ.setdefault("TF_ENABLE_ONEDNN_OPTS", "0")
-
 import numpy as np
-import pandas as pd
-import tensorflow as tf
 from flask import Flask, flash, redirect, render_template, request, session, url_for
 from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
-from tensorflow.keras.layers import TextVectorization
-from tensorflow.keras.models import load_model
 from textblob import TextBlob
 
-# Keep TensorFlow thread pools lean on small containers (e.g. Render free tier)
-try:
-    tf.config.threading.set_intra_op_parallelism_threads(1)
-    tf.config.threading.set_inter_op_parallelism_threads(1)
-except RuntimeError:
-    pass
+from numpy_model import NumpyToxicityModel
 
 MAX_YOUTUBE_COMMENTS = int(os.environ.get("MAX_YOUTUBE_COMMENTS", "150"))
 MAX_CSV_COMMENTS = int(os.environ.get("MAX_CSV_COMMENTS", "500"))
@@ -371,19 +360,36 @@ def allowed_file(filename):
     return "." in filename and filename.rsplit(".", 1)[1].lower() in ALLOWED_EXTENSIONS
 # Load Tesseract OCR
 
-# Load the saved vocabulary for text vectorization
-with open(os.path.join(BASE_DIR, "vectorizer_vocab.pkl"), "rb") as f:
-    vocab = pickle.load(f)
-
-# Rebuild the vectorizer and set its vocabulary
-loaded_vectorizer = TextVectorization(max_tokens=20000, output_sequence_length=1800, output_mode='int')
-loaded_vectorizer.set_vocabulary(vocab)
-
-# Load the trained model in inference-only mode (compile=False saves memory & startup time)
-loaded_model = load_model(os.path.join(BASE_DIR, "youtube_comment_classification_model.h5"), compile=False)
+# Load pure-NumPy model & vocabulary (~115ms startup, ~20MB RAM vs ~450MB for TensorFlow)
+toxicity_model = NumpyToxicityModel(
+    os.path.join(BASE_DIR, "model_weights.npz"),
+    os.path.join(BASE_DIR, "vectorizer_vocab.json"),
+)
 
 # Define toxicity categories
 categories = ["Toxic", "Severe Toxic", "Obscene", "Threat", "Insult", "Identity Hate"]
+
+
+def read_comments_from_csv(file_storage):
+    """Read the 'comment' column from an uploaded CSV using stdlib (no pandas RAM overhead)."""
+    stream = file_storage.stream
+    stream.seek(0)
+    raw = stream.read().decode("utf-8-sig", errors="replace")
+    reader = csv.DictReader(io.StringIO(raw))
+    fieldnames = [name.strip() for name in (reader.fieldnames or []) if name]
+    comment_key = next(
+        (raw_name for raw_name in (reader.fieldnames or []) if raw_name and raw_name.strip().lower() == "comment"),
+        None,
+    )
+    if comment_key is None:
+        return None, fieldnames
+
+    comments = []
+    for row in reader:
+        val = row.get(comment_key)
+        if isinstance(val, str) and val.strip():
+            comments.append(val.strip())
+    return comments, fieldnames
 
 
 @app.route("/healthz")
@@ -566,20 +572,12 @@ def imageupload():
 
 
 def batch_predict_toxicity(comments, batch_size=INFERENCE_BATCH_SIZE):
-    """Run fast, low-memory batched inference without Keras predict() overhead."""
+    """Run fast, ultra-low-memory pure-NumPy batched inference."""
     if not comments:
         return np.empty((0, len(categories)), dtype=np.float32)
-
-    all_preds = []
-    for start in range(0, len(comments), batch_size):
-        chunk = comments[start:start + batch_size]
-        vec = loaded_vectorizer(tf.constant(chunk, dtype=tf.string))
-        preds = loaded_model(vec, training=False).numpy()
-        all_preds.append(preds)
-        del vec
-
+    preds = toxicity_model.predict_batch(comments, batch_size=batch_size)
     gc.collect()
-    return np.vstack(all_preds)
+    return preds
 
 
 def predict_toxicity(comment):
@@ -813,26 +811,10 @@ def upload_file():
         if not file or file.filename == '':
             return "No file uploaded"
 
-        # Read the uploaded CSV file
-        data = pd.read_csv(file)
-
-        # Remove extra spaces from column names
-        data.columns = data.columns.str.strip()
-
-        # Display available columns
-        print("CSV columns:", data.columns.tolist())
-
-        # Find comment column (case-insensitive)
-        comment_column = next(
-            (col for col in data.columns
-             if col.lower() == 'comment'),
-            None
-        )
-
-        if comment_column is None:
-            return "CSV file must contain a 'comment' column."
-
-        comments = data[comment_column].dropna().astype(str).tolist()
+        comments, found_columns = read_comments_from_csv(file)
+        if comments is None:
+            return f"CSV file must contain a 'comment' column. Found: {found_columns}"
+        comments = comments[:MAX_CSV_COMMENTS]
 
         # Classify each comment using TextBlob
         sentiments = []
@@ -881,31 +863,14 @@ def upload1():
                 comments=[]
             )
 
-        # Read CSV file
-        df = pd.read_csv(file)
-
-        # Clean column names
-        df.columns = df.columns.astype(str).str.strip()
-
-        print("CSV columns:", df.columns.tolist())
-
-        # Find comment column (case-insensitive)
-        comment_column = next(
-            (col for col in df.columns if col.lower() == "comment"),
-            None
-        )
-
-        if comment_column is None:
+        clean_comments, found_columns = read_comments_from_csv(file)
+        if clean_comments is None:
             return render_template(
                 "SocialMedia.html",
-                error=f"CSV must contain a comment column. Found: {df.columns.tolist()}",
+                error=f"CSV must contain a comment column. Found: {found_columns}",
                 comments=[]
             )
-
-        clean_comments = [
-            c.strip() for c in df[comment_column]
-            if isinstance(c, str) and c.strip()
-        ][:MAX_CSV_COMMENTS]
+        clean_comments = clean_comments[:MAX_CSV_COMMENTS]
 
         toxic_comments = []
         if clean_comments:

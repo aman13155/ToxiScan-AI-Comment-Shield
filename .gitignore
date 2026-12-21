@@ -10,3 +10,4 @@ activity.db
 activity.db-journal
 activity.db-wal
 activity.db-shm
+*.zip
