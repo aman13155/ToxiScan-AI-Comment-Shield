@@ -22,6 +22,7 @@ import {
   initMobileNav,
   initSampleUrlButtons,
   initPasswordToggle,
+  initIstClock,
 } from './ui.js';
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -35,6 +36,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initLoadingForms();
   initSampleUrlButtons();
   initPasswordToggle();
+  initIstClock();
 
   // Ambient Three.js Neural Field background on all pages
   initBackgroundScene();

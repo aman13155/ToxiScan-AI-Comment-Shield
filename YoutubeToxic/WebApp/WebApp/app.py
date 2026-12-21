@@ -1,45 +1,37 @@
-#importing required libraries
-
-from flask import Flask, request, render_template, flash, redirect, url_for, session
+# importing required libraries
+import gc
+import hmac
+import os
+import pickle
 import sqlite3
 import uuid
-import hmac
 from datetime import datetime, timedelta, timezone
 from functools import wraps
-import pandas as pd
+from urllib.parse import parse_qs, urlparse
+
+os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "2")
+os.environ.setdefault("TF_ENABLE_ONEDNN_OPTS", "0")
+
 import numpy as np
-import re
-import time
-from sklearn.model_selection import train_test_split
-from sklearn.preprocessing import LabelEncoder
-from tensorflow.keras.preprocessing.text import Tokenizer
-from tensorflow.keras.models import Sequential
-from tensorflow.keras.layers import Embedding, Dense
-from tensorflow.keras.models import Sequential
-from tensorflow.keras.layers import Embedding, Conv1D, GlobalMaxPooling1D, Dense
-import os
-import gradio as gr
-import requests
-from textblob import TextBlob
-from tensorflow.keras.models import Sequential
-from tensorflow.keras.layers import LSTM, Dropout, Bidirectional, Dense, Embedding
-from tensorflow.keras.layers import TextVectorization 
+import pandas as pd
+import tensorflow as tf
+from flask import Flask, flash, redirect, render_template, request, session, url_for
 from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
-from flask import Flask, request, render_template
-import os
-import pandas as pd
-import numpy as np
-import tensorflow as tf
-import pickle
 from tensorflow.keras.layers import TextVectorization
 from tensorflow.keras.models import load_model
-import pickle
-import csv
-import cv2
-from PIL import Image
-from werkzeug.utils import secure_filename
-from flask import Flask, flash, request, redirect, url_for, render_template
+from textblob import TextBlob
+
+# Keep TensorFlow thread pools lean on small containers (e.g. Render free tier)
+try:
+    tf.config.threading.set_intra_op_parallelism_threads(1)
+    tf.config.threading.set_inter_op_parallelism_threads(1)
+except RuntimeError:
+    pass
+
+MAX_YOUTUBE_COMMENTS = int(os.environ.get("MAX_YOUTUBE_COMMENTS", "150"))
+MAX_CSV_COMMENTS = int(os.environ.get("MAX_CSV_COMMENTS", "500"))
+INFERENCE_BATCH_SIZE = int(os.environ.get("INFERENCE_BATCH_SIZE", "32"))
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 ENV_PATH = os.path.join(BASE_DIR, ".env")
 ACTIVITY_DB_PATH = os.path.join(BASE_DIR, "activity.db")
@@ -111,13 +103,41 @@ if not app.secret_key:
 
 # --- Device & Activity Audit Tracking (SQLite) ---
 
-def _utc_now():
-    return datetime.now(timezone.utc)
+IST = timezone(timedelta(hours=5, minutes=30))
+
+
+def _ist_now():
+    return datetime.now(IST)
 
 
 def _fmt_ts(dt=None):
-    dt = dt or _utc_now()
-    return dt.strftime("%Y-%m-%d %H:%M:%S UTC")
+    dt = dt or _ist_now()
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=IST)
+    else:
+        dt = dt.astimezone(IST)
+    return dt.strftime("%Y-%m-%d %H:%M:%S IST")
+
+
+def _parse_ts(ts_str):
+    if not ts_str:
+        return None
+    for fmt, tz in (
+        ("%Y-%m-%d %H:%M:%S IST", IST),
+        ("%Y-%m-%d %H:%M:%S UTC", timezone.utc),
+    ):
+        try:
+            return datetime.strptime(ts_str, fmt).replace(tzinfo=tz)
+        except ValueError:
+            continue
+    return None
+
+
+def _to_ist_display(ts_str):
+    dt = _parse_ts(ts_str)
+    if dt is None:
+        return ts_str or ""
+    return dt.astimezone(IST).strftime("%Y-%m-%d %H:%M:%S IST")
 
 
 def init_activity_db():
@@ -352,18 +372,23 @@ def allowed_file(filename):
 # Load Tesseract OCR
 
 # Load the saved vocabulary for text vectorization
-with open("vectorizer_vocab.pkl", "rb") as f:
+with open(os.path.join(BASE_DIR, "vectorizer_vocab.pkl"), "rb") as f:
     vocab = pickle.load(f)
 
 # Rebuild the vectorizer and set its vocabulary
 loaded_vectorizer = TextVectorization(max_tokens=20000, output_sequence_length=1800, output_mode='int')
 loaded_vectorizer.set_vocabulary(vocab)
 
-# Load the trained model
-loaded_model = load_model("youtube_comment_classification_model.h5")
+# Load the trained model in inference-only mode (compile=False saves memory & startup time)
+loaded_model = load_model(os.path.join(BASE_DIR, "youtube_comment_classification_model.h5"), compile=False)
 
 # Define toxicity categories
 categories = ["Toxic", "Severe Toxic", "Obscene", "Threat", "Insult", "Identity Hate"]
+
+
+@app.route("/healthz")
+def healthz():
+    return {"status": "ok"}, 200
 
 
 @app.route("/")
@@ -438,12 +463,12 @@ def logout():
 @app.route("/admin")
 @admin_required
 def admin_dashboard():
-    cutoff = _fmt_ts(_utc_now() - timedelta(minutes=15))
+    cutoff_dt = _ist_now() - timedelta(minutes=15)
     with sqlite3.connect(ACTIVITY_DB_PATH) as conn:
         conn.row_factory = sqlite3.Row
         devices = [
             dict(r) for r in conn.execute(
-                "SELECT * FROM device_sessions ORDER BY last_seen DESC LIMIT 200"
+                "SELECT * FROM device_sessions LIMIT 200"
             ).fetchall()
         ]
         logs = [
@@ -461,7 +486,15 @@ def admin_dashboard():
         ).fetchall()
 
     for d in devices:
-        d["is_active_now"] = bool(d.get("last_seen") and d["last_seen"] >= cutoff)
+        parsed_last = _parse_ts(d.get("last_seen"))
+        d["_sort_ts"] = parsed_last.timestamp() if parsed_last else 0
+        d["is_active_now"] = bool(parsed_last and parsed_last.astimezone(IST) >= cutoff_dt)
+        d["last_seen"] = _to_ist_display(d.get("last_seen"))
+        d["first_seen"] = _to_ist_display(d.get("first_seen"))
+    devices.sort(key=lambda x: x["_sort_ts"], reverse=True)
+
+    for log in logs:
+        log["timestamp"] = _to_ist_display(log.get("timestamp"))
 
     active_devices = sum(1 for d in devices if d["is_active_now"])
     logged_in_devices = sum(1 for d in devices if d.get("is_logged_in"))
@@ -480,6 +513,7 @@ def admin_dashboard():
         api_key_masked=mask_secret(yt_key),
         admin_username=session.get("admin_username", "admin"),
         env_path=ENV_PATH,
+        current_ist=_fmt_ts(),
         action_chart={r["action"]: r["cnt"] for r in action_rows},
         device_chart={r["device_type"]: r["cnt"] for r in device_rows},
     )
@@ -531,23 +565,35 @@ def imageupload():
 
 
 
+def batch_predict_toxicity(comments, batch_size=INFERENCE_BATCH_SIZE):
+    """Run fast, low-memory batched inference without Keras predict() overhead."""
+    if not comments:
+        return np.empty((0, len(categories)), dtype=np.float32)
+
+    all_preds = []
+    for start in range(0, len(comments), batch_size):
+        chunk = comments[start:start + batch_size]
+        vec = loaded_vectorizer(tf.constant(chunk, dtype=tf.string))
+        preds = loaded_model(vec, training=False).numpy()
+        all_preds.append(preds)
+        del vec
+
+    gc.collect()
+    return np.vstack(all_preds)
+
+
 def predict_toxicity(comment):
-    """Predict toxicity of extracted text."""
-    vectorized_comment = loaded_vectorizer([comment])
-    vectorized_comment = tf.convert_to_tensor(vectorized_comment)
-    vectorized_comment = tf.reshape(vectorized_comment, (1, 1800))
-    
-    prediction = loaded_model.predict(vectorized_comment)[0]
-    result_dict = {categories[i]: round(float(prediction[i]), 4) for i in range(len(categories))}
-    return result_dict
+    """Predict toxicity of a single comment."""
+    prediction = batch_predict_toxicity([comment])[0]
+    return {categories[i]: round(float(prediction[i]), 4) for i in range(len(categories))}
 
 
-def get_comments(video_id1):
+def get_comments(video_id1, max_comments=MAX_YOUTUBE_COMMENTS):
     api_service_name = "youtube"
     api_version = "v3"
 
     # Read API key from environment variable
-    developer_key = os.environ.get("YOUTUBE_API_KEY")
+    developer_key = os.environ.get("YOUTUBE_API_KEY", "").strip()
 
     if not developer_key:
         raise RuntimeError("YOUTUBE_API_KEY environment variable is missing")
@@ -555,44 +601,56 @@ def get_comments(video_id1):
     youtube = build(
         api_service_name,
         api_version,
-        developerKey=developer_key
+        developerKey=developer_key,
+        cache_discovery=False,
     )
 
-    video_id = video_id1
     comments = []
     next_page_token = None
 
-    while True:
-        request = youtube.commentThreads().list(
+    while len(comments) < max_comments:
+        page_size = min(100, max_comments - len(comments))
+        api_req = youtube.commentThreads().list(
             part="snippet",
-            videoId=video_id,
-            pageToken=next_page_token
+            videoId=video_id1,
+            maxResults=page_size,
+            textFormat="plainText",
+            pageToken=next_page_token,
         )
 
-        response = request.execute()
+        response = api_req.execute()
 
-        for item in response["items"]:
-            comment = item["snippet"]["topLevelComment"]["snippet"]["textDisplay"]
-            comments.append(comment)
+        for item in response.get("items", []):
+            snippet = item.get("snippet", {}).get("topLevelComment", {}).get("snippet", {})
+            text = snippet.get("textDisplay", "")
+            if text and text.strip():
+                comments.append(text.strip())
+                if len(comments) >= max_comments:
+                    break
 
         next_page_token = response.get("nextPageToken")
-
         if not next_page_token:
             break
 
     return comments
 
-from urllib.parse import urlparse, parse_qs
 
 def extract_video_id(url):
+    url = (url or "").strip()
+    if not url:
+        return ""
     try:
         query = urlparse(url)
-        if query.hostname == 'youtu.be':
-            return query.path[1:]
-        elif query.hostname in ('www.youtube.com', 'youtube.com'):
-            if query.path == '/watch':
-                return parse_qs(query.query)['v'][0]
-        return url  # fallback, if already an ID
+        host = (query.hostname or "").lower()
+        if host == "youtu.be":
+            return query.path.strip("/").split("/")[0]
+        if host in ("www.youtube.com", "youtube.com", "m.youtube.com"):
+            if query.path == "/watch":
+                return parse_qs(query.query).get("v", [""])[0]
+            parts = [p for p in query.path.split("/") if p]
+            if len(parts) >= 2 and parts[0] in ("shorts", "embed", "live"):
+                return parts[1]
+        return url  # fallback if already a raw video ID
     except Exception:
         return url
 
@@ -637,7 +695,10 @@ def predict():
             flash("No comments found for this video.")
             return redirect(url_for("predict"))
 
-        df = pd.DataFrame(comments, columns=["comment"])
+        clean_comments = [c.strip() for c in comments if isinstance(c, str) and c.strip()]
+        if not clean_comments:
+            flash("No usable comments found for this video.", "info")
+            return redirect(url_for("predict"))
 
         # 4. Toxicity analysis configuration
         TOXIC_THRESHOLD = 0.50
@@ -651,29 +712,21 @@ def predict():
         ]
 
         results = []
-        total_count = 0
+        total_count = len(clean_comments)
 
         cat_counts = {cat: 0 for cat in categories}
         selected_overall_count = 0
 
-        # 5. Process each comment using trained TensorFlow model
-        for comment in df["comment"]:
+        # 5. Batched TensorFlow inference (fast & low memory on Render)
+        try:
+            predictions = batch_predict_toxicity(clean_comments)
+        except Exception as e:
+            print("Prediction error:", e)
+            log_activity("YouTube Scan Failed", f"Model error for video {video_id}: {e}")
+            flash("An error occurred while scoring comments. Please try again.", "danger")
+            return redirect(url_for("predict"))
 
-            if not isinstance(comment, str) or not comment.strip():
-                continue
-
-            total_count += 1
-
-            vectorized_comment = loaded_vectorizer([comment])
-            vectorized_comment = tf.convert_to_tensor(vectorized_comment)
-            vectorized_comment = tf.reshape(
-                vectorized_comment, (1, 1800)
-            )
-
-            prediction = loaded_model.predict(
-                vectorized_comment, verbose=0
-            )[0]
-
+        for comment, prediction in zip(clean_comments, predictions):
             scores = {
                 categories[i]: round(float(prediction[i]), 2)
                 for i in range(len(categories))
@@ -849,31 +902,32 @@ def upload1():
                 comments=[]
             )
 
+        clean_comments = [
+            c.strip() for c in df[comment_column]
+            if isinstance(c, str) and c.strip()
+        ][:MAX_CSV_COMMENTS]
+
         toxic_comments = []
+        if clean_comments:
+            try:
+                predictions = batch_predict_toxicity(clean_comments)
+            except Exception as e:
+                print("CSV batch prediction error:", e)
+                log_activity("Toxicity CSV Failed", f"Model error for '{file.filename}': {e}")
+                return render_template(
+                    "SocialMedia.html",
+                    error="An error occurred while analyzing the CSV file.",
+                    comments=[],
+                    res=0,
+                )
 
-        for comment in df[comment_column]:
-            if not isinstance(comment, str) or comment.strip() == "":
-                continue
-
-            # Vectorize comment
-            vectorized_comment = loaded_vectorizer([comment])
-            vectorized_comment = tf.convert_to_tensor(vectorized_comment)
-            vectorized_comment = tf.reshape(vectorized_comment, (1, 1800))
-
-            # Predict toxicity
-            prediction = loaded_model.predict(
-                vectorized_comment,
-                verbose=0
-            )[0]
-
-            # Check toxicity threshold
-            if any(p > 0.5 for p in prediction):
-                scored = {
-                    categories[i]: round(float(prediction[i]), 2)
-                    for i in range(len(categories))
-                }
-
-                toxic_comments.append((comment, scored))
+            for comment, prediction in zip(clean_comments, predictions):
+                if any(p > 0.5 for p in prediction):
+                    scored = {
+                        categories[i]: round(float(prediction[i]), 2)
+                        for i in range(len(categories))
+                    }
+                    toxic_comments.append((comment, scored))
 
         log_activity(
             "Uploaded Toxicity CSV",

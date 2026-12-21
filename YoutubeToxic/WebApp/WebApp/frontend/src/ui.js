@@ -15,6 +15,7 @@ import {
   BrainCircuit,
   CheckCircle2,
   ChevronRight,
+  Clock,
   Compass,
   Cpu,
   Download,
@@ -75,6 +76,7 @@ const ICON_SET = {
   BrainCircuit,
   CheckCircle2,
   ChevronRight,
+  Clock,
   Compass,
   Cpu,
   Download,
@@ -345,4 +347,30 @@ export function initPasswordToggle() {
       input.type = input.type === 'password' ? 'text' : 'password';
     });
   });
+}
+
+export function initIstClock() {
+  const el = document.getElementById('ist-live-clock');
+  if (!el) return;
+
+  const formatter = new Intl.DateTimeFormat('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  });
+
+  const tick = () => {
+    const parts = Object.fromEntries(
+      formatter.formatToParts(new Date()).map((p) => [p.type, p.value])
+    );
+    el.textContent = `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}:${parts.second} IST`;
+  };
+
+  tick();
+  setInterval(tick, 1000);
 }
