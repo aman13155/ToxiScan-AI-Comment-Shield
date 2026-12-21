@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}ToxiScan — YouTube Toxicity Intelligence{% endblock %}</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="{{ url_for('static', filename='dist/app.css') }}" />
+  {% block head_extra %}{% endblock %}
+</head>
+<body data-page="{% block page_id %}app{% endblock %}" data-toxicity-level="{% block toxicity_level %}{% endblock %}">
+  <!-- Live Three.js WebGL background canvas -->
+  <canvas id="three-bg-canvas" aria-hidden="true"></canvas>
+  <div class="cyber-grid" aria-hidden="true"></div>
+
+  <!-- Global processing overlay -->
+  <div id="loading-overlay" role="status" aria-live="polite">
+    <div class="loader-ring mb-5"></div>
+    <p id="loading-message" class="font-display text-lg font-medium text-slate-100">Analyzing comments…</p>
+    <p class="mt-1.5 text-sm text-slate-400">Running neural toxicity &amp; sentiment inference</p>
+  </div>
+
+  <div class="relative z-10 flex min-h-screen flex-col">
+    {% block navbar %}
+    <header class="sticky top-0 z-40 px-4 pt-4 sm:px-6 lg:px-8">
+      <nav class="glass-strong mx-auto flex max-w-7xl items-center justify-between rounded-2xl px-4 py-3 sm:px-6">
+        <a href="{{ url_for('home') }}" class="group flex items-center gap-3">
+          <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-400 via-indigo-500 to-purple-500 shadow-lg shadow-cyan-500/25 transition-transform duration-300 group-hover:scale-105">
+            <i data-lucide="shield-alert" class="h-5 w-5 text-slate-950"></i>
+          </div>
+          <div class="leading-tight">
+            <span class="font-display text-lg font-bold tracking-tight text-white">Toxi<span class="text-cyan-400">Scan</span></span>
+            <span class="hidden text-[10px] font-medium uppercase tracking-[0.18em] text-slate-400 sm:block">AI Comment Shield</span>
+          </div>
+        </a>
+
+        <!-- Desktop links -->
+        <div class="hidden items-center gap-1 lg:flex">
+          <a href="{{ url_for('home') }}" class="nav-pill {% if request.endpoint == 'home' %}is-active{% endif %}">
+            <i data-lucide="layout-dashboard" class="h-4 w-4"></i> Home
+          </a>
+          <a href="{{ url_for('contact') }}" class="nav-pill {% if request.endpoint in ('contact', 'predict') %}is-active{% endif %}">
+            <i data-lucide="radar" class="h-4 w-4"></i> Prediction
+          </a>
+          <a href="{{ url_for('upload') }}" class="nav-pill {% if request.endpoint in ('upload', 'upload_file') %}is-active{% endif %}">
+            <i data-lucide="smile-plus" class="h-4 w-4"></i> Sentiment
+          </a>
+          <a href="{{ url_for('upload1') }}" class="nav-pill {% if request.endpoint == 'upload1' %}is-active{% endif %}">
+            <i data-lucide="file-scan" class="h-4 w-4"></i> PredictData
+          </a>
+          <a href="{{ url_for('category') }}" class="nav-pill {% if request.endpoint == 'category' %}is-active{% endif %}">
+            <i data-lucide="layers" class="h-4 w-4"></i> Categories
+          </a>
+          <a href="{{ url_for('about') }}" class="nav-pill {% if request.endpoint == 'about' %}is-active{% endif %}">
+            <i data-lucide="cpu" class="h-4 w-4"></i> About
+          </a>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <a href="{{ url_for('admin_dashboard') if session.get('is_admin') else url_for('login') }}" class="nav-pill hidden sm:inline-flex {% if request.endpoint in ('admin_dashboard', 'login') %}is-active{% endif %}">
+            <i data-lucide="shield" class="h-4 w-4"></i> Admin
+          </a>
+          {% if session.get('is_admin') %}
+            <a href="{{ url_for('logout') }}" class="btn-secondary-glass hidden !px-3.5 !py-2 text-xs sm:inline-flex">
+              <i data-lucide="log-out" class="h-3.5 w-3.5"></i> Logout
+            </a>
+          {% endif %}
+          <button id="mobile-nav-toggle" type="button" class="btn-secondary-glass !p-2 lg:hidden" aria-label="Toggle navigation">
+            <i data-lucide="menu" class="h-5 w-5"></i>
+          </button>
+        </div>
+      </nav>
+
+      <!-- Mobile nav drawer -->
+      <div id="mobile-nav-menu" class="glass-strong mx-auto mt-2 hidden max-w-7xl rounded-2xl p-3 lg:hidden">
+        <div class="flex flex-col gap-1">
+          <a href="{{ url_for('home') }}" class="nav-pill {% if request.endpoint == 'home' %}is-active{% endif %}"><i data-lucide="layout-dashboard" class="h-4 w-4"></i> Home</a>
+          <a href="{{ url_for('contact') }}" class="nav-pill {% if request.endpoint in ('contact', 'predict') %}is-active{% endif %}"><i data-lucide="radar" class="h-4 w-4"></i> Prediction</a>
+          <a href="{{ url_for('upload') }}" class="nav-pill {% if request.endpoint in ('upload', 'upload_file') %}is-active{% endif %}"><i data-lucide="smile-plus" class="h-4 w-4"></i> Sentiment</a>
+          <a href="{{ url_for('upload1') }}" class="nav-pill {% if request.endpoint == 'upload1' %}is-active{% endif %}"><i data-lucide="file-scan" class="h-4 w-4"></i> PredictData</a>
+          <a href="{{ url_for('category') }}" class="nav-pill {% if request.endpoint == 'category' %}is-active{% endif %}"><i data-lucide="layers" class="h-4 w-4"></i> Categories</a>
+          <a href="{{ url_for('about') }}" class="nav-pill {% if request.endpoint == 'about' %}is-active{% endif %}"><i data-lucide="cpu" class="h-4 w-4"></i> About</a>
+          <a href="{{ url_for('admin_dashboard') if session.get('is_admin') else url_for('login') }}" class="nav-pill {% if request.endpoint in ('admin_dashboard', 'login') %}is-active{% endif %}"><i data-lucide="shield" class="h-4 w-4"></i> Admin</a>
+          {% if session.get('is_admin') %}
+            <a href="{{ url_for('logout') }}" class="nav-pill text-rose-300"><i data-lucide="log-out" class="h-4 w-4"></i> Logout</a>
+          {% endif %}
+        </div>
+      </div>
+    </header>
+    {% endblock %}
+
+    <main class="flex-1">
+      <!-- Flash messages -->
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          <div class="mx-auto max-w-7xl px-4 pt-5 sm:px-6 lg:px-8">
+            <div class="flex flex-col gap-2">
+              {% for cat, msg in messages %}
+                {% set is_err = cat in ('danger', 'error') %}
+                {% set is_ok = cat == 'success' %}
+                <div class="glass flex items-center gap-3 rounded-xl px-4 py-3 text-sm {% if is_err %}border-rose-500/40 text-rose-200{% elif is_ok %}border-emerald-500/40 text-emerald-200{% else %}border-cyan-500/40 text-cyan-100{% endif %}">
+                  <i data-lucide="{% if is_err %}alert-triangle{% elif is_ok %}check-circle-2{% else %}info{% endif %}" class="h-4 w-4 shrink-0"></i>
+                  <span>{{ msg }}</span>
+                </div>
+              {% endfor %}
+            </div>
+          </div>
+        {% endif %}
+      {% endwith %}
+
+      {% block content %}{% endblock %}
+    </main>
+
+    {% block footer %}
+    <footer class="mt-20 border-t border-slate-800/70 px-4 py-8 sm:px-6 lg:px-8">
+      <div class="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 text-xs text-slate-400 sm:flex-row">
+        <div class="flex items-center gap-2">
+          <span class="pulse-dot"></span>
+          <span>ToxiScan — Powered by TensorFlow, TextBlob, Three.js &amp; Chart.js</span>
+        </div>
+        <div class="flex items-center gap-5">
+          <a href="{{ url_for('contact') }}" class="transition hover:text-cyan-300">URL Scanner</a>
+          <a href="{{ url_for('upload1') }}" class="transition hover:text-cyan-300">CSV Toxicity</a>
+          <a href="{{ url_for('upload') }}" class="transition hover:text-cyan-300">Sentiment</a>
+          <a href="{{ url_for('category') }}" class="transition hover:text-cyan-300">Model Guide</a>
+        </div>
+      </div>
+    </footer>
+    {% endblock %}
+  </div>
+
+  {% block scripts %}{% endblock %}
+  <script type="module" src="{{ url_for('static', filename='dist/app.js') }}"></script>
+</body>
+</html>

@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}About &amp; Architecture | ToxiScan{% endblock %}
+{% block page_id %}about{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-7xl px-4 pb-16 pt-10 sm:px-6 lg:px-8">
+  <section class="gsap-hero mx-auto max-w-3xl text-center">
+    <div class="mb-4 inline-flex items-center gap-2 rounded-full border border-violet-500/30 bg-violet-500/10 px-3.5 py-1.5 text-xs font-medium text-violet-200">
+      <i data-lucide="cpu" class="h-3.5 w-3.5"></i>
+      <span>System Architecture &amp; Research Mission</span>
+    </div>
+    <h1 class="font-display text-3xl font-bold tracking-tight text-white sm:text-5xl">
+      Built to Surface <span class="gradient-text">Online Harm</span> Clearly
+    </h1>
+    <p class="mt-4 text-sm leading-relaxed text-slate-400 sm:text-base">
+      Online comment sections shape public opinion, community safety, and trust. ToxiScan combines multi-label deep learning with real-time sentiment scoring and interactive 3D visualization so researchers, moderators, and creators can evaluate discussions at a glance.
+    </p>
+  </section>
+
+  <!-- Tech Stack Grid -->
+  <section class="gsap-reveal mt-12 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+    <div data-tilt class="glass glass-interactive rounded-3xl p-6">
+      <div class="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-cyan-500/15 text-cyan-300 ring-1 ring-cyan-500/30">
+        <i data-lucide="brain-circuit" class="h-5 w-5"></i>
+      </div>
+      <h2 class="font-display text-lg font-semibold text-white">TensorFlow Keras Model</h2>
+      <p class="mt-2 text-sm leading-relaxed text-slate-400">
+        Predicts six simultaneous toxicity probabilities per comment using a saved <code class="font-mono-data text-slate-200">TextVectorization</code> vocabulary (20,000 tokens, sequence length 1,800).
+      </p>
+    </div>
+
+    <div data-tilt class="glass glass-interactive rounded-3xl p-6">
+      <div class="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/30">
+        <i data-lucide="message-circle-heart" class="h-5 w-5"></i>
+      </div>
+      <h2 class="font-display text-lg font-semibold text-white">TextBlob Sentiment</h2>
+      <p class="mt-2 text-sm leading-relaxed text-slate-400">
+        Computes polarity scores for every comment to categorize overall tone into Positive, Neutral, and Negative slices alongside toxicity metrics.
+      </p>
+    </div>
+
+    <div data-tilt class="glass glass-interactive rounded-3xl p-6">
+      <div class="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-rose-500/15 text-rose-300 ring-1 ring-rose-500/30">
+        <i data-lucide="youtube" class="h-5 w-5"></i>
+      </div>
+      <h2 class="font-display text-lg font-semibold text-white">YouTube Data API v3</h2>
+      <p class="mt-2 text-sm leading-relaxed text-slate-400">
+        Paginates live top-level comment threads straight from any public YouTube video URL or video ID with instant batch scoring.
+      </p>
+    </div>
+
+    <div data-tilt class="glass glass-interactive rounded-3xl p-6">
+      <div class="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-violet-500/15 text-violet-300 ring-1 ring-violet-500/30">
+        <i data-lucide="boxes" class="h-5 w-5"></i>
+      </div>
+      <h2 class="font-display text-lg font-semibold text-white">Three.js WebGL Engine</h2>
+      <p class="mt-2 text-sm leading-relaxed text-slate-400">
+        Renders the ambient neural particle field, interactive hero moderation orb, and data-driven 3D toxicity spectrum prisms directly on the GPU.
+      </p>
+    </div>
+
+    <div data-tilt class="glass glass-interactive rounded-3xl p-6">
+      <div class="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-amber-500/15 text-amber-300 ring-1 ring-amber-500/30">
+        <i data-lucide="bar-chart-3" class="h-5 w-5"></i>
+      </div>
+      <h2 class="font-display text-lg font-semibold text-white">Chart.js + GSAP</h2>
+      <p class="mt-2 text-sm leading-relaxed text-slate-400">
+        Responsive bar, doughnut, and radar analytics paired with silky GSAP entrance choreography and animated KPI counters.
+      </p>
+    </div>
+
+    <div data-tilt class="glass glass-interactive rounded-3xl p-6">
+      <div class="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-sky-500/15 text-sky-300 ring-1 ring-sky-500/30">
+        <i data-lucide="shield-check" class="h-5 w-5"></i>
+      </div>
+      <h2 class="font-display text-lg font-semibold text-white">Zero-Image Pure UI</h2>
+      <p class="mt-2 text-sm leading-relaxed text-slate-400">
+        Redesigned with Tailwind CSS, Lucide vector iconography, and procedural WebGL graphics—fast to load, crisp on every screen size.
+      </p>
+    </div>
+  </section>
+
+  <!-- CTA -->
+  <section class="gsap-reveal mt-12 glass-strong flex flex-col items-center justify-between gap-6 rounded-3xl p-8 sm:flex-row">
+    <div>
+      <h2 class="font-display text-2xl font-bold text-white">Ready to inspect a comment thread?</h2>
+      <p class="mt-1 text-sm text-slate-400">Run your first YouTube URL scan or upload a CSV dataset.</p>
+    </div>
+    <div class="flex flex-wrap gap-3">
+      <a href="{{ url_for('contact') }}" class="btn-primary-glow px-5 py-3 text-sm">
+        <i data-lucide="radar" class="h-4 w-4"></i> Open Scanner
+      </a>
+      <a href="{{ url_for('category') }}" class="btn-secondary-glass px-5 py-3 text-sm">
+        <i data-lucide="layers" class="h-4 w-4"></i> Model Labels
+      </a>
+    </div>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,164 @@
+{% extends "base.html" %}
+{% block title %}ToxiScan — Real-Time YouTube Comment Toxicity Detection{% endblock %}
+{% block page_id %}home{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-7xl px-4 pb-16 pt-10 sm:px-6 lg:px-8 lg:pt-14">
+  <!-- Hero Section with Live Interactive Three.js 3D Neural Globe -->
+  <section class="grid items-center gap-10 lg:grid-cols-12">
+    <div class="lg:col-span-6">
+      <div class="gsap-hero mb-5 inline-flex items-center gap-2 rounded-full border border-cyan-500/30 bg-cyan-500/10 px-3.5 py-1.5 text-xs font-medium text-cyan-200">
+        <span class="pulse-dot"></span>
+        <span>Multi-Label Deep Learning · 3D Telemetry</span>
+      </div>
+
+      <h1 class="gsap-hero font-display text-4xl font-bold leading-[1.08] tracking-tight text-white sm:text-5xl lg:text-6xl">
+        Illuminate <span class="gradient-text">Toxicity</span> Inside Every Comment Thread.
+      </h1>
+
+      <p class="gsap-hero mt-5 max-w-xl text-base leading-relaxed text-slate-300 sm:text-lg">
+        Scan live YouTube videos via Data API v3 or batch-analyze CSV exports. Classify comments across six severity categories with TensorFlow and map audience sentiment in real time.
+      </p>
+
+      <div class="gsap-hero mt-8 flex flex-wrap items-center gap-3.5">
+        <a href="{{ url_for('contact') }}" class="btn-primary-glow px-6 py-3.5 text-sm">
+          <i data-lucide="radar" class="h-4 w-4"></i>
+          Analyze YouTube Video
+        </a>
+        <a href="{{ url_for('upload1') }}" class="btn-secondary-glass px-5 py-3.5 text-sm">
+          <i data-lucide="upload-cloud" class="h-4 w-4"></i>
+          Scan CSV Dataset
+        </a>
+      </div>
+
+      <!-- Compact metrics strip -->
+      <div class="gsap-hero mt-10 grid max-w-lg grid-cols-3 gap-4 border-t border-slate-800/80 pt-6">
+        <div>
+          <div class="font-display text-2xl font-bold text-white" data-count-to="6">6</div>
+          <div class="mt-0.5 text-xs text-slate-400">Toxicity Labels</div>
+        </div>
+        <div>
+          <div class="font-display text-2xl font-bold text-cyan-300" data-count-to="1800">1800</div>
+          <div class="mt-0.5 text-xs text-slate-400">Token Window</div>
+        </div>
+        <div>
+          <div class="font-display text-2xl font-bold text-purple-300" data-count-to="0.50" data-decimals="2">0.50</div>
+          <div class="mt-0.5 text-xs text-slate-400">Risk Threshold</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Three.js Interactive 3D Neural Moderation Orb -->
+    <div class="gsap-hero lg:col-span-6">
+      <div class="glass-strong relative overflow-hidden rounded-3xl p-2">
+        <div id="hero-three-orb" class="three-stage h-[360px] w-full sm:h-[440px]"></div>
+
+        <div class="pointer-events-none absolute left-5 top-5 flex items-center gap-2 rounded-full border border-slate-700/70 bg-slate-950/65 px-3 py-1.5 text-[11px] font-medium text-slate-200 backdrop-blur">
+          <i data-lucide="box" class="h-3.5 w-3.5 text-cyan-400"></i>
+          <span>Interactive 3D Neural Core</span>
+        </div>
+
+        <div class="pointer-events-none absolute bottom-5 right-5 flex items-center gap-1.5 rounded-full border border-slate-700/70 bg-slate-950/65 px-3 py-1.5 text-[11px] text-slate-300 backdrop-blur">
+          <i data-lucide="move-3d" class="h-3.5 w-3.5 text-violet-400"></i>
+          <span>Drag to orbit</span>
+        </div>
+
+        <!-- Orbiting category legend -->
+        <div class="pointer-events-none absolute bottom-5 left-5 hidden flex-wrap gap-1.5 sm:flex">
+          <span class="rounded-full bg-cyan-500/15 px-2 py-0.5 text-[10px] font-medium text-cyan-300 ring-1 ring-cyan-500/30">Toxic</span>
+          <span class="rounded-full bg-rose-500/15 px-2 py-0.5 text-[10px] font-medium text-rose-300 ring-1 ring-rose-500/30">Severe</span>
+          <span class="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-medium text-amber-300 ring-1 ring-amber-500/30">Obscene</span>
+          <span class="rounded-full bg-purple-500/15 px-2 py-0.5 text-[10px] font-medium text-purple-300 ring-1 ring-purple-500/30">Threat</span>
+          <span class="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-medium text-emerald-300 ring-1 ring-emerald-500/30">Insult</span>
+          <span class="rounded-full bg-pink-500/15 px-2 py-0.5 text-[10px] font-medium text-pink-300 ring-1 ring-pink-500/30">Hate</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Bento Capabilities Grid -->
+  <section class="mt-20">
+    <div class="gsap-reveal mb-8 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+      <div>
+        <span class="text-xs font-semibold uppercase tracking-[0.2em] text-cyan-400">Command Modules</span>
+        <h2 class="mt-2 font-display text-3xl font-bold text-white">Everything you need to moderate at scale</h2>
+      </div>
+      <a href="{{ url_for('category') }}" class="inline-flex items-center gap-1.5 text-sm font-medium text-cyan-300 transition hover:text-cyan-200">
+        Explore 6 toxicity labels <i data-lucide="arrow-up-right" class="h-4 w-4"></i>
+      </a>
+    </div>
+
+    <div class="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+      <a href="{{ url_for('contact') }}" data-tilt class="gsap-reveal glass glass-interactive group rounded-3xl p-6">
+        <div class="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-cyan-500/15 text-cyan-300 ring-1 ring-cyan-500/30">
+          <i data-lucide="youtube" class="h-6 w-6"></i>
+        </div>
+        <h3 class="font-display text-xl font-semibold text-white group-hover:text-cyan-300 transition">YouTube URL Scanner</h3>
+        <p class="mt-2 text-sm leading-relaxed text-slate-400">
+          Paste any YouTube video URL to fetch comment threads via API v3 and inspect 3D prism towers, radar charts, and downloadable CSV reports.
+        </p>
+        <div class="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-cyan-300">
+          Launch Scanner <i data-lucide="chevron-right" class="h-4 w-4 transition group-hover:translate-x-1"></i>
+        </div>
+      </a>
+
+      <a href="{{ url_for('upload1') }}" data-tilt class="gsap-reveal glass glass-interactive group rounded-3xl p-6">
+        <div class="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-500/15 text-rose-300 ring-1 ring-rose-500/30">
+          <i data-lucide="file-warning" class="h-6 w-6"></i>
+        </div>
+        <h3 class="font-display text-xl font-semibold text-white group-hover:text-rose-300 transition">Batch Toxicity CSV</h3>
+        <p class="mt-2 text-sm leading-relaxed text-slate-400">
+          Upload exported social media datasets containing a <code class="font-mono-data text-slate-200">comment</code> column to surface harmful entries above the 0.50 threshold.
+        </p>
+        <div class="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-rose-300">
+          Scan CSV <i data-lucide="chevron-right" class="h-4 w-4 transition group-hover:translate-x-1"></i>
+        </div>
+      </a>
+
+      <a href="{{ url_for('upload') }}" data-tilt class="gsap-reveal glass glass-interactive group rounded-3xl p-6 md:col-span-2 lg:col-span-1">
+        <div class="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/30">
+          <i data-lucide="activity" class="h-6 w-6"></i>
+        </div>
+        <h3 class="font-display text-xl font-semibold text-white group-hover:text-emerald-300 transition">Sentiment Polarity Lab</h3>
+        <p class="mt-2 text-sm leading-relaxed text-slate-400">
+          Measure Positive, Neutral, and Negative audience mood across bulk comment CSV files with interactive Chart.js distribution views.
+        </p>
+        <div class="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-300">
+          Open Lab <i data-lucide="chevron-right" class="h-4 w-4 transition group-hover:translate-x-1"></i>
+        </div>
+      </a>
+    </div>
+  </section>
+
+  <!-- Pipeline Flow -->
+  <section class="gsap-reveal mt-16 glass-strong rounded-3xl p-7 sm:p-10">
+    <div class="mb-8 text-center">
+      <span class="text-xs font-semibold uppercase tracking-[0.2em] text-violet-400">Neural Pipeline</span>
+      <h2 class="mt-2 font-display text-2xl font-bold text-white sm:text-3xl">From raw comment stream to actionable clarity</h2>
+    </div>
+
+    <div class="grid gap-6 md:grid-cols-4">
+      <div class="rounded-2xl border border-slate-800/80 bg-slate-950/40 p-5">
+        <div class="font-mono-data text-xs font-semibold text-cyan-400">01</div>
+        <h3 class="mt-2 font-display text-base font-semibold text-white">Ingest</h3>
+        <p class="mt-1.5 text-xs leading-relaxed text-slate-400">Pull YouTube threads via Data API v3 or upload any CSV containing a <span class="text-slate-200">comment</span> column.</p>
+      </div>
+      <div class="rounded-2xl border border-slate-800/80 bg-slate-950/40 p-5">
+        <div class="font-mono-data text-xs font-semibold text-indigo-400">02</div>
+        <h3 class="mt-2 font-display text-base font-semibold text-white">Vectorize</h3>
+        <p class="mt-1.5 text-xs leading-relaxed text-slate-400">Tokenize comments with saved <span class="text-slate-200">TextVectorization</span> vocabulary up to 20,000 tokens.</p>
+      </div>
+      <div class="rounded-2xl border border-slate-800/80 bg-slate-950/40 p-5">
+        <div class="font-mono-data text-xs font-semibold text-purple-400">03</div>
+        <h3 class="mt-2 font-display text-base font-semibold text-white">Score</h3>
+        <p class="mt-1.5 text-xs leading-relaxed text-slate-400">TensorFlow predicts 6 toxicity probabilities simultaneously while TextBlob computes sentiment polarity.</p>
+      </div>
+      <div class="rounded-2xl border border-slate-800/80 bg-slate-950/40 p-5">
+        <div class="font-mono-data text-xs font-semibold text-emerald-400">04</div>
+        <h3 class="mt-2 font-display text-base font-semibold text-white">Visualize</h3>
+        <p class="mt-1.5 text-xs leading-relaxed text-slate-400">Explore reactive 3D prism towers, Chart.js radars, filterable comment tables, and CSV exports.</p>
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}

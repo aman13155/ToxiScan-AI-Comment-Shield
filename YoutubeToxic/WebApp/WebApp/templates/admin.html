@@ -1,0 +1,318 @@
+{% extends "base.html" %}
+{% block title %}Admin Block — Devices, Activity &amp; API | ToxiScan{% endblock %}
+{% block page_id %}admin{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-7xl px-4 pb-16 pt-10 sm:px-6 lg:px-8">
+  <!-- Header -->
+  <section class="gsap-hero flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div>
+      <div class="mb-3 inline-flex items-center gap-2 rounded-full border border-cyan-500/30 bg-cyan-500/10 px-3.5 py-1.5 text-xs font-medium text-cyan-200">
+        <span class="pulse-dot"></span>
+        <span>Admin Block · Live Telemetry &amp; Audit Control</span>
+      </div>
+      <h1 class="font-display text-3xl font-bold tracking-tight text-white sm:text-4xl">
+        Security &amp; <span class="gradient-text">Activity</span> Console
+      </h1>
+      <p class="mt-1.5 text-sm text-slate-400">
+        Signed in as <strong class="text-slate-200">{{ admin_username }}</strong> · Track logged-in devices, IP addresses, device info, user actions, and API configuration.
+      </p>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2.5">
+      <a href="{{ url_for('admin_dashboard') }}" class="btn-secondary-glass !px-4 !py-2.5 text-xs">
+        <i data-lucide="refresh-cw" class="h-3.5 w-3.5"></i> Refresh
+      </a>
+      <form method="POST" action="{{ url_for('admin_clear_logs') }}" onsubmit="return confirm('Clear all activity audit logs?');">
+        <button type="submit" class="btn-secondary-glass !px-4 !py-2.5 text-xs !border-rose-500/30 !text-rose-300 hover:!bg-rose-500/15">
+          <i data-lucide="trash-2" class="h-3.5 w-3.5"></i> Clear Logs
+        </button>
+      </form>
+    </div>
+  </section>
+
+  <!-- KPI Strip -->
+  <section class="gsap-hero mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div data-tilt class="glass glass-interactive rounded-2xl p-5">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-medium uppercase tracking-wider text-slate-400">Logged-in Devices</span>
+        <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/30">
+          <i data-lucide="shield-check" class="h-4 w-4"></i>
+        </div>
+      </div>
+      <div class="mt-3 font-display text-4xl font-bold text-emerald-300" data-count-to="{{ logged_in_devices }}">{{ logged_in_devices }}</div>
+      <p class="mt-1 text-xs text-slate-400">Currently authenticated admin sessions</p>
+    </div>
+
+    <div data-tilt class="glass glass-interactive rounded-2xl p-5">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-medium uppercase tracking-wider text-slate-400">Active Devices (15m)</span>
+        <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-cyan-500/15 text-cyan-300 ring-1 ring-cyan-500/30">
+          <i data-lucide="monitor" class="h-4 w-4"></i>
+        </div>
+      </div>
+      <div class="mt-3 font-display text-4xl font-bold text-white" data-count-to="{{ active_devices }}">{{ active_devices }}</div>
+      <p class="mt-1 text-xs text-slate-400">{{ total_devices }} total unique devices seen</p>
+    </div>
+
+    <div data-tilt class="glass glass-interactive rounded-2xl p-5">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-medium uppercase tracking-wider text-slate-400">Unique IP Addresses</span>
+        <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-500/15 text-violet-300 ring-1 ring-violet-500/30">
+          <i data-lucide="globe" class="h-4 w-4"></i>
+        </div>
+      </div>
+      <div class="mt-3 font-display text-4xl font-bold text-violet-300" data-count-to="{{ unique_ips }}">{{ unique_ips }}</div>
+      <p class="mt-1 text-xs text-slate-400">Distinct client IPs tracked</p>
+    </div>
+
+    <div data-tilt class="glass glass-interactive rounded-2xl p-5">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-medium uppercase tracking-wider text-slate-400">Logged Actions</span>
+        <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500/15 text-amber-300 ring-1 ring-amber-500/30">
+          <i data-lucide="history" class="h-4 w-4"></i>
+        </div>
+      </div>
+      <div class="mt-3 font-display text-4xl font-bold text-amber-300" data-count-to="{{ total_events }}">{{ total_events }}</div>
+      <p class="mt-1 text-xs text-slate-400">Scans, uploads, logins &amp; page views</p>
+    </div>
+  </section>
+
+  <!-- Chart.js Data Payload -->
+  <script id="admin-chart-data" type="application/json">
+    {{ {
+      'devices': device_chart,
+      'actions': action_chart
+    } | tojson }}
+  </script>
+
+  <!-- YouTube API Configuration + Charts -->
+  <section class="gsap-reveal mt-8 grid gap-5 lg:grid-cols-12">
+    <!-- API Key Panel -->
+    <div class="glass-strong flex flex-col justify-between rounded-3xl p-6 lg:col-span-5">
+      <div>
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-cyan-500/15 text-cyan-300 ring-1 ring-cyan-500/30">
+              <i data-lucide="key-round" class="h-5 w-5"></i>
+            </div>
+            <div>
+              <h2 class="font-display text-lg font-semibold text-white">YouTube API Key</h2>
+              <p class="text-xs text-slate-400">Data API v3 for live comment scanning</p>
+            </div>
+          </div>
+          {% if api_configured %}
+            <span class="inline-flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-300">
+              <i data-lucide="check-circle-2" class="h-3.5 w-3.5"></i> Configured
+            </span>
+          {% else %}
+            <span class="inline-flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/15 px-2.5 py-1 text-[11px] font-semibold text-amber-300">
+              <i data-lucide="alert-triangle" class="h-3.5 w-3.5"></i> Missing
+            </span>
+          {% endif %}
+        </div>
+
+        <div class="mt-4 rounded-xl border border-slate-800/80 bg-slate-950/50 p-3.5 text-xs text-slate-300">
+          <div class="flex items-center justify-between">
+            <span class="text-slate-400">Current Key:</span>
+            <span class="font-mono-data text-cyan-300">{{ api_key_masked if api_configured else 'Not set' }}</span>
+          </div>
+          <div class="mt-2 truncate text-[11px] text-slate-500">
+            Stored in: <code class="text-slate-400">{{ env_path }}</code>
+          </div>
+        </div>
+
+        <form method="POST" action="{{ url_for('admin_update_api_key') }}" class="mt-4 space-y-3">
+          <div>
+            <label for="youtube_api_key" class="mb-1.5 block text-xs font-medium uppercase tracking-wider text-slate-400">
+              Add / Update YOUTUBE_API_KEY
+            </label>
+            <input
+              id="youtube_api_key"
+              name="youtube_api_key"
+              type="password"
+              class="input-cyber font-mono-data !text-xs"
+              placeholder="Paste your YouTube Data API v3 key"
+              required
+            />
+          </div>
+          <button type="submit" class="btn-primary-glow w-full py-2.5 text-sm">
+            <i data-lucide="save" class="h-4 w-4"></i> Save Key to .env &amp; Activate
+          </button>
+        </form>
+      </div>
+
+      <p class="mt-4 text-[11px] leading-relaxed text-slate-500">
+        Get a free key in <strong class="text-slate-400">Google Cloud Console</strong> → Enable <strong class="text-slate-400">YouTube Data API v3</strong> → Credentials → Create API Key.
+      </p>
+    </div>
+
+    <!-- Charts -->
+    <div class="grid gap-5 sm:grid-cols-2 lg:col-span-7">
+      <div class="glass-strong rounded-3xl p-6">
+        <div class="mb-3 flex items-center justify-between">
+          <h2 class="font-display text-base font-semibold text-white">Device Types</h2>
+          <i data-lucide="pie-chart" class="h-4 w-4 text-cyan-400"></i>
+        </div>
+        <div class="relative h-[220px]"><canvas id="chart-admin-devices"></canvas></div>
+      </div>
+
+      <div class="glass-strong rounded-3xl p-6">
+        <div class="mb-3 flex items-center justify-between">
+          <h2 class="font-display text-base font-semibold text-white">Top Actions</h2>
+          <i data-lucide="bar-chart-3" class="h-4 w-4 text-violet-400"></i>
+        </div>
+        <div class="relative h-[220px]"><canvas id="chart-admin-actions"></canvas></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Connected Devices Table -->
+  <section class="gsap-reveal mt-8" data-table-container>
+    <div class="glass-strong overflow-hidden rounded-3xl">
+      <div class="flex flex-col gap-4 border-b border-slate-800/80 p-5 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 class="font-display text-xl font-semibold text-white">Devices &amp; Sessions</h2>
+          <p class="text-xs text-slate-400">Showing <span data-visible-count class="font-mono-data text-cyan-300">{{ devices|length }}</span> tracked devices with IP, OS, browser, and latest activity</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="relative">
+            <i data-lucide="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500"></i>
+            <input type="text" data-table-search placeholder="Search IP, OS, browser…" class="input-cyber !w-56 !py-2 !pl-9 !text-xs" />
+          </div>
+          <button type="button" data-filter-chip="all" class="chip is-active">All</button>
+          <button type="button" data-filter-chip="loggedin" class="chip">Logged In</button>
+          <button type="button" data-filter-chip="active" class="chip">Active</button>
+          <button type="button" data-filter-chip="mobile" class="chip">Mobile</button>
+          <button type="button" data-filter-chip="desktop" class="chip">Desktop</button>
+        </div>
+      </div>
+
+      <div class="max-h-[420px] overflow-auto">
+        <table id="devices-table" class="cyber-table">
+          <thead>
+            <tr>
+              <th>Device / Browser</th>
+              <th>IP Address</th>
+              <th>Role</th>
+              <th>Status</th>
+              <th class="text-center">Visits</th>
+              <th>Last Action</th>
+              <th>Last Seen</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for d in devices %}
+              {% set tags = [d.device_type|lower] %}
+              {% if d.is_logged_in %}{% set _ = tags.append('loggedin') %}{% endif %}
+              {% if d.is_active_now %}{% set _ = tags.append('active') %}{% endif %}
+              <tr data-tags="{{ tags|join(',') }}">
+                <td>
+                  <div class="flex items-start gap-2.5">
+                    <div class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-800/80 text-cyan-300">
+                      <i data-lucide="{% if d.device_type == 'Mobile' %}smartphone{% elif d.device_type == 'Tablet' %}tablet{% else %}monitor{% endif %}" class="h-4 w-4"></i>
+                    </div>
+                    <div>
+                      <div class="font-medium text-white">{{ d.os_name }} · {{ d.browser_name }}</div>
+                      <div class="font-mono-data text-[11px] text-slate-500" title="{{ d.user_agent }}">
+                        {{ d.device_type }} · ID {{ d.device_id[:8] }}
+                      </div>
+                    </div>
+                  </div>
+                </td>
+                <td class="font-mono-data text-cyan-300 whitespace-nowrap">{{ d.ip_address }}</td>
+                <td>
+                  {% if d.is_admin %}
+                    <span class="inline-flex items-center rounded-full bg-purple-500/20 px-2.5 py-0.5 text-[11px] font-semibold text-purple-200 ring-1 ring-purple-500/40">Admin</span>
+                  {% else %}
+                    <span class="inline-flex items-center rounded-full bg-slate-700/50 px-2.5 py-0.5 text-[11px] text-slate-300 ring-1 ring-slate-600/50">Visitor</span>
+                  {% endif %}
+                </td>
+                <td>
+                  {% if d.is_logged_in %}
+                    <span class="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300 ring-1 ring-emerald-500/40">
+                      Logged In
+                    </span>
+                  {% elif d.is_active_now %}
+                    <span class="inline-flex items-center gap-1 rounded-full bg-cyan-500/15 px-2.5 py-0.5 text-[11px] font-medium text-cyan-300 ring-1 ring-cyan-500/30">
+                      Active
+                    </span>
+                  {% else %}
+                    <span class="inline-flex items-center rounded-full bg-slate-800 px-2.5 py-0.5 text-[11px] text-slate-400">
+                      Idle
+                    </span>
+                  {% endif %}
+                </td>
+                <td class="text-center font-mono-data text-slate-200">{{ d.visit_count }}</td>
+                <td class="max-w-xs truncate text-slate-300">{{ d.last_action }}</td>
+                <td class="font-mono-data text-xs text-slate-400 whitespace-nowrap">{{ d.last_seen }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- Activity Audit Log Table -->
+  <section class="gsap-reveal mt-8" data-table-container>
+    <div class="glass-strong overflow-hidden rounded-3xl">
+      <div class="flex flex-col gap-4 border-b border-slate-800/80 p-5 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 class="font-display text-xl font-semibold text-white">Activity Audit Log</h2>
+          <p class="text-xs text-slate-400">Showing <span data-visible-count class="font-mono-data text-cyan-300">{{ logs|length }}</span> most recent events (what each device did)</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="relative">
+            <i data-lucide="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500"></i>
+            <input type="text" data-table-search placeholder="Search actions, IP, video…" class="input-cyber !w-56 !py-2 !pl-9 !text-xs" />
+          </div>
+          <button type="button" data-filter-chip="all" class="chip is-active">All</button>
+          <button type="button" data-filter-chip="admin" class="chip">Admin</button>
+          <button type="button" data-filter-chip="visitor" class="chip">Visitor</button>
+          <button type="button" data-export-csv="#audit-table" data-export-filename="toxiscan_activity_logs.csv" class="btn-secondary-glass !px-3.5 !py-2 text-xs">
+            <i data-lucide="download" class="h-3.5 w-3.5"></i> Export CSV
+          </button>
+        </div>
+      </div>
+
+      <div class="max-h-[540px] overflow-auto">
+        <table id="audit-table" class="cyber-table">
+          <thead>
+            <tr>
+              <th>Timestamp</th>
+              <th>Role</th>
+              <th>Action</th>
+              <th class="min-w-[240px]">What They Did / Details</th>
+              <th>IP Address</th>
+              <th>Device Info</th>
+              <th>Route</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for log in logs %}
+              <tr data-tags="{{ log.user_role|lower }}">
+                <td class="font-mono-data text-xs text-slate-400 whitespace-nowrap">{{ log.timestamp }}</td>
+                <td>
+                  {% if log.user_role == 'admin' %}
+                    <span class="rounded-full bg-purple-500/20 px-2 py-0.5 text-[11px] font-semibold text-purple-200">admin</span>
+                  {% else %}
+                    <span class="rounded-full bg-slate-700/50 px-2 py-0.5 text-[11px] text-slate-300">visitor</span>
+                  {% endif %}
+                </td>
+                <td class="whitespace-nowrap font-medium {% if 'Failed' in log.action %}text-rose-300{% elif 'Login' in log.action or 'API' in log.action %}text-emerald-300{% elif 'Scanned' in log.action or 'Uploaded' in log.action %}text-cyan-300{% else %}text-white{% endif %}">
+                  {{ log.action }}
+                </td>
+                <td class="break-words text-xs text-slate-300">{{ log.details or '—' }}</td>
+                <td class="font-mono-data text-xs text-cyan-300 whitespace-nowrap">{{ log.ip_address }}</td>
+                <td class="text-xs text-slate-400 whitespace-nowrap">{{ log.device_type }} · {{ log.os_name }} · {{ log.browser_name }}</td>
+                <td class="font-mono-data text-xs text-slate-500 whitespace-nowrap">{{ log.method }} {{ log.path }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}

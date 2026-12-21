@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: toxiscan-ai-comment-shield
+    runtime: python
+    rootDir: YoutubeToxic/WebApp/WebApp
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT --workers 1 --timeout 180
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.0
+      - key: TF_ENABLE_ONEDNN_OPTS
+        value: "0"
+      - key: FLASK_SECRET_KEY
+        generateValue: true
+      - key: ADMIN_USERNAME
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: YOUTUBE_API_KEY
+        sync: false

@@ -1,0 +1,12 @@
+env/
+.venv/
+node_modules/
+__pycache__/
+*.py[cod]
+.env
+.env.*
+!.env.example
+activity.db
+activity.db-journal
+activity.db-wal
+activity.db-shm
